@@ -1,5 +1,4 @@
-# Checks of the mod and of liteperms-sync. The WebAssembly build is the release workflow's (or
-# craftorio-launcher's `make horizon-mods`).
+# Checks of the mod. The native build is the release workflow's.
 .PHONY: hooks check
 hooks:
 	git config core.hooksPath .githooks
@@ -9,4 +8,3 @@ check:
 	cargo fmt --check
 	cargo clippy --all-targets -- -D warnings
 	cargo test
-	cd sync && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test

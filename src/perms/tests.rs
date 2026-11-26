@@ -73,24 +73,26 @@ fn uuids_are_written_as_luckperms_writes_them() {
     assert!(Snapshot::parse(r#"{"version": 2, "written": 0, "groups": {}, "users": {}}"#).is_err());
 }
 
-/// A real snapshot parses, and its players' groups and nodes work out:
-/// `LITEPERMS_SNAPSHOT=<snapshot.json> cargo test real_snapshot -- --ignored --nocapture`.
+/// The real database reads, and its players' groups and nodes work out (read only):
+/// `LITEPERMS_MYSQL_URL=mysql://... cargo test real_database -- --ignored --nocapture`.
 #[test]
 #[ignore]
-fn a_real_snapshot_works_out() {
-    let path = std::env::var("LITEPERMS_SNAPSHOT").expect("LITEPERMS_SNAPSHOT");
-    let s = Snapshot::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+fn a_real_database_works_out() {
+    let url = std::env::var("LITEPERMS_MYSQL_URL").expect("LITEPERMS_MYSQL_URL");
+    let s = crate::db::read(&mut crate::db::connect(&url).unwrap(), "luckperms_").unwrap();
     let cx = Context {
         server: "horizon",
         now: i64::MAX / 2,
     };
     let mut counts = std::collections::BTreeMap::<String, usize>::new();
     for uuid in s.users.keys() {
-        *counts.entry(groups(&s, uuid, &cx).join(" > ")).or_default() += 1;
+        *counts
+            .entry(groups(&s, uuid, &cx).first().cloned().unwrap_or_default())
+            .or_default() += 1;
         flatten(&s, uuid, &cx);
     }
     println!(
-        "{} groups, {} users; inheritance: {counts:?}",
+        "{} groups, {} users; nearest group: {counts:?}",
         s.groups.len(),
         s.users.len()
     );

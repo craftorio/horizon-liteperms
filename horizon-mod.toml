@@ -1,7 +1,12 @@
 id = "liteperms"
 name = "LitePerms"
 version = "0.1.0"
-description = "Permissions for Horizon servers, read from a LuckPerms database: groups, inheritance, wildcards and meta, for other mods to check."
+description = "Permissions for Horizon servers, read from a LuckPerms MySQL database: groups, inheritance, wildcards and meta, for other mods to check."
 api = "0.2"
 side = "server"
 capabilities = ["registries"]
+
+[native]
+game = "26.3"
+horizon = "20673910fe0991bd611d7bf79f1377636ccc5598"
+mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"

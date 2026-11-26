@@ -10,17 +10,11 @@ on a Java server, or with the LuckPerms web editor.
 
 ## How it works
 
-LitePerms has two parts:
-
-- **`liteperms-sync`** (in [`sync/`](sync)) runs next to the Horizon server. It reads the LuckPerms tables
-  (`luckperms_groups`, `luckperms_players`, `luckperms_group_permissions`, `luckperms_user_permissions`) every
-  few seconds. When they change, it writes a snapshot of them into the mod's data folder.
-- **The `liteperms` mod** runs in the Horizon server. A Horizon mod is WebAssembly and has no network, so it
-  cannot connect to a database itself: it reads the snapshot. It works out each player's permissions as
-  LuckPerms does, and other mods ask it.
-
-The snapshot is `horizon-mod-data/liteperms/snapshot.json` in the server folder.
-[`examples/snapshot.json`](examples/snapshot.json) shows its format.
+LitePerms is a native Horizon mod: Rust, built for the exact Horizon build of the server, with full access to
+the network. A thread of its own reads the LuckPerms tables (`luckperms_groups`, `luckperms_players`,
+`luckperms_group_permissions`, `luckperms_user_permissions`) every few seconds. The game's thread never waits
+for the database: when the database is slow or lost, the permissions from before stay. The mod works out each
+player's permissions as LuckPerms does, and other mods ask it.
 
 ## What LuckPerms features it has
 
@@ -49,26 +43,23 @@ liteperms::groups(player_uuid)                            // Vec<String>, neares
 
 ## Setup
 
-1. Run `liteperms-sync` next to the server with these variables:
+1. Build the mod for the server's Horizon build (see Build), and install it into the server's engine.
+2. In `config/liteperms.toml`, set `mysql_url` to the LuckPerms database
+   (`mysql://user:password@host:3306/database`), `table_prefix` to its `table-prefix`, and `server` to the name of
+   this server in the LuckPerms `server` context (`horizon` when not set).
 
-   | Variable | Value |
-   |---|---|
-   | `LITEPERMS_MYSQL_URL` | `mysql://user:password@host:3306/database` of LuckPerms |
-   | `LITEPERMS_OUT` | `<server folder>/horizon-mod-data/liteperms/snapshot.json` |
-   | `LITEPERMS_TABLE_PREFIX` | the `table-prefix` of LuckPerms, `luckperms_` when not set |
-   | `LITEPERMS_INTERVAL` | seconds between two reads, 10 when not set |
-
-   `liteperms-sync --once` reads one time and stops.
-2. Put `liteperms.hmod` into `horizon-mods/` of the server and turn it on with `mod.liteperms:true` in
-   `horizon-mods.txt`. It is a server mod: players do not need it.
-3. In `config/liteperms.toml`, set `server` to the name of this server in the LuckPerms `server` context
-   (`horizon` when not set).
+It is a server mod: players do not need it.
 
 ## Build
 
 You need a checkout of `craftorio/horizon` next to this one, as `../horizon`. `make hooks` once, then
-`make check`. A release is a tag `v<version>` (the version in `horizon-mod.toml`): the release workflow builds
-`liteperms.hmod` and `liteperms-sync` for Linux and attaches them to the release.
+`make check`.
+
+A native mod is built against the SDK of the exact Horizon commit in `horizon-mod.toml` (`[native] horizon`,
+the same as `HORIZON_COMMIT`). Horizon publishes no SDK for our fork, so it is built from the checkout:
+`python3 tools/prebuilt_game.py build SDK --server`. Then `horizon-launcher native-build` builds the mod
+against it into a dedicated-server engine (`--server-output`). Change the commit when the server's Horizon
+changes, and build again.
 
 ## License
 

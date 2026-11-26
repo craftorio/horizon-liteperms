@@ -1,5 +1,5 @@
-//! The snapshot of a LuckPerms database that `liteperms-sync` writes and the mod reads: every group and every
-//! user with their nodes, as the LuckPerms tables keep them. `examples/snapshot.json` is an example.
+//! A snapshot of a LuckPerms database: every group and every user with their nodes, as the LuckPerms tables keep
+//! them. `db.rs` reads it from the database; `examples/snapshot.json` is one in JSON, for the tests.
 
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -47,6 +47,15 @@ fn global() -> String {
 }
 
 impl Snapshot {
+    /// The groups and users as text: what changes when the database changes (not the time of reading).
+    pub fn data(&self) -> String {
+        let mut groups: Vec<_> = self.groups.iter().collect();
+        groups.sort_by(|a, b| a.0.cmp(b.0));
+        let mut users: Vec<_> = self.users.iter().collect();
+        users.sort_by(|a, b| a.0.cmp(b.0));
+        format!("{groups:?}{users:?}")
+    }
+
     /// The snapshot in `text` (JSON). A version this mod does not know is refused.
     pub fn parse(text: &str) -> Result<Self, String> {
         let snapshot: Snapshot = mod_api::serde_json::from_str(text).map_err(|e| e.to_string())?;

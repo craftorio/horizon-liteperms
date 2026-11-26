@@ -1,14 +1,16 @@
-//! LitePerms: permissions for Horizon servers, read from a LuckPerms database. `liteperms-sync` (in `sync/`)
-//! writes a snapshot of the database into this mod's data folder; the mod reads it again when it changes, works
-//! out each player's nodes as LuckPerms does (`perms::resolve`), and answers other mods through the functions
-//! below. Status: a draft. It reads only: changes are made with LuckPerms on the other servers, or its web editor.
+//! LitePerms: permissions for Horizon servers, read from a LuckPerms MySQL database. A native mod: a thread of
+//! its own (`worker`) reads the LuckPerms tables every few seconds; the mod works out each player's permissions
+//! as LuckPerms does (`perms::resolve`) and answers other mods through the functions below. Status: a draft. It
+//! reads only: changes are made with LuckPerms on the other servers, or its web editor.
 
 pub mod config;
+pub mod db;
 pub mod perms;
+pub mod worker;
 
 use mod_api::{
-    Config, ConfigKind, ConfigLoadingEvent, ConfigPath, ConfigReloadingEvent, ConsoleLevel, Hooks, HostSide,
-    RegisterConfigsEvent, ServerHost, ServerTickEvent, ServerTickPhase,
+    Config, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, ConsoleLevel, Hooks, HostSide, RegisterConfigsEvent,
+    ServerHost, ServerTickEvent, ServerTickPhase,
 };
 use std::sync::Mutex;
 
@@ -34,41 +36,11 @@ pub fn groups(player: u128) -> Vec<String> {
     perms::groups(player)
 }
 
-/// The settings in force, the ticks until the next look at the snapshot, and its time when it was read.
-struct State {
-    settings: config::Settings,
-    ticks: u32,
-    read: Option<u64>,
-}
-
-static STATE: Mutex<Option<State>> = Mutex::new(None);
+/// Ticks until the thread's news go to the server log again.
+static TICKS: Mutex<u32> = Mutex::new(0);
 
 fn log(host: &mut dyn ServerHost, line: &str) {
-    let _ = host.messages().console_log(NAMESPACE, ConsoleLevel::Warn, line);
-}
-
-/// Reads the snapshot when its time changed since it was read.
-fn look(host: &mut dyn ServerHost, state: &mut State) {
-    let Ok(path) = ConfigPath::new(&state.settings.snapshot) else {
-        return;
-    };
-    let files = host.data_files();
-    let Ok(Some(stat)) = files.stat(&path) else { return };
-    if state.read == Some(stat.modified_millis) {
-        return;
-    }
-    state.read = Some(stat.modified_millis);
-    let parsed = files
-        .read(&path)
-        .map_err(|e| format!("{e:?}"))
-        .and_then(|bytes| perms::snapshot::Snapshot::parse(std::str::from_utf8(&bytes).map_err(|e| e.to_string())?));
-    match parsed {
-        Ok(snapshot) => perms::take(snapshot, &state.settings.server),
-        Err(why) => log(
-            host,
-            &format!("{}: {why}; the permissions from before stay", state.settings.snapshot),
-        ),
-    }
+    let _ = host.messages().console_log(NAMESPACE, ConsoleLevel::Info, line);
 }
 
 #[derive(Default)]
@@ -94,18 +66,15 @@ impl Hooks for Mod {
         if !matches!(event.phase, ServerTickPhase::ServerTickEnd { .. }) {
             return;
         }
-        let mut guard = STATE.lock().unwrap_or_else(|p| p.into_inner());
-        let state = guard.get_or_insert_with(|| State {
-            settings: config::Settings::default(),
-            ticks: 0,
-            read: None,
-        });
-        if state.ticks > 0 {
-            state.ticks -= 1;
+        let mut ticks = TICKS.lock().unwrap_or_else(|p| p.into_inner());
+        if *ticks > 0 {
+            *ticks -= 1;
             return;
         }
-        state.ticks = state.settings.reload_seconds.max(1) * 20;
-        look(host, state);
+        *ticks = 100;
+        for line in worker::news() {
+            log(host, &line);
+        }
     }
 }
 
@@ -114,15 +83,15 @@ fn take_settings(host: HostSide, mod_id: &str, text: &str) {
         return;
     }
     match config::Settings::parse(text) {
-        Ok(settings) => {
-            let mut guard = STATE.lock().unwrap_or_else(|p| p.into_inner());
-            // a new snapshot file or server name: read again at the next tick
-            *guard = Some(State {
-                settings,
-                ticks: 0,
-                read: None,
-            });
+        Ok(settings) if settings.mysql_url.is_empty() => {
+            if let HostSide::Server(host) = host {
+                log(
+                    host,
+                    &format!("{}: set mysql_url to read the LuckPerms database", config::FILE),
+                );
+            }
         }
+        Ok(settings) => worker::configure(settings),
         Err(why) => {
             if let HostSide::Server(host) = host {
                 log(host, &format!("{}: {why}; the settings from before stay", config::FILE));

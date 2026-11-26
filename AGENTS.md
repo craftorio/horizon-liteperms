@@ -9,31 +9,34 @@ No Rust file is longer than 400 lines (`scripts/max-lines.sh`, part of `make che
 
 - `src/perms/resolve.rs`: how a permission is found, as LuckPerms finds it. Pure code, tested in
   `src/perms/tests.rs` against `examples/snapshot.json`.
-- `src/perms/snapshot.rs`: the snapshot format (version 1). `sync/src/snapshot.rs` writes the same format: change
-  both together, and the version when the format changes.
+- `src/perms/snapshot.rs`: the groups and users as read from the database (and as JSON in
+  `examples/snapshot.json`, for the tests).
 - `src/perms/mod.rs`: the permissions in force and each player's worked-out nodes.
-- `src/lib.rs`: the hooks (the settings, a look at the snapshot every few seconds) and the functions other mods
-  call (`has_permission`, `permission`, `meta`, `groups`). They are the API: keep them stable.
-- `src/config.rs`: `liteperms.toml`.
-- `sync/`: `liteperms-sync`, its own Cargo project. It reads the LuckPerms tables and writes the snapshot when
-  the data changed.
+- `src/db.rs`: reads the LuckPerms tables. `src/worker.rs`: the thread that reads them every few seconds and
+  gives the game's thread lines for the log; the game's thread never waits for the database.
+- `src/lib.rs`: the hooks (the settings, the log) and the functions other mods call (`has_permission`,
+  `permission`, `meta`, `groups`). They are the API: keep them stable.
+- `src/config.rs`: `liteperms.toml` (the database URL, the table prefix, the server's name, the interval).
 
-A Horizon mod is WebAssembly: it has no network and no database driver. This is why `liteperms-sync` exists.
+It is a native mod, not WebAssembly: a WebAssembly mod has no network, and this mod connects to MySQL.
 
 ## The LuckPerms database
 
 The tables of LuckPerms are not ours: never change their layout, and read them as LuckPerms writes them
 (`luckperms_*`, columns `permission, value, server, world, expiry, contexts`). Our database is `minecraft_lp`
 (the Java servers' LuckPerms `config.yml` in the bundles repository names it). Test against it only by reading.
-A test with a real snapshot: `LITEPERMS_SNAPSHOT=<file> cargo test real_snapshot -- --ignored --nocapture`.
-A real snapshot holds the players' names: do not commit it, and delete it after the test.
+A test with the real database, read only: `LITEPERMS_MYSQL_URL=<url> cargo test real_database -- --ignored`.
 
 ## Building and shipping
 
-As for `craftorio/horizon-carry`: the mod API is `../horizon/crates/horizon-mod-api`, the WebAssembly build is
-made inside a Horizon checkout (`.github/workflows/release.yml`, or craftorio-launcher's `make horizon-mods`), and
-a release is a tag `v<version>`. The package holds only `Cargo.toml`, `horizon-mod.toml` and `src/`.
-It is a server mod (`side = "server"`): players do not need it, and the server does not compare it at join.
+A native mod is built against the SDK of the exact Horizon commit in `horizon-mod.toml` (`[native] horizon`,
+kept equal to `HORIZON_COMMIT` and to the server's `docker/26.3-horizon/HORIZON_COMMIT` of
+`craftorio/docker-server`). Horizon publishes no SDK for our fork: build it from the checkout with
+`python3 tools/prebuilt_game.py build SDK --server`, then build the mod into a dedicated-server engine with
+`HORIZON_LAUNCHER_DEVELOPER_SDK=SDK horizon-launcher native-build . --server-output DIR` (see Horizon's
+`docs/modding/src/how-to/native-mods/`). The registry crates are pinned in `Cargo.lock`, which is part of the
+package: keep it in git. It is a server mod (`side = "server"`): players do not need it, and the server does
+not compare it at join.
 
 ## Rules
 
