@@ -40,4 +40,8 @@ docker run --rm -e CARGO_BUILD_JOBS=6 -v $PWD/work:/work -v $PWD/src:/src:ro \
 The first build takes about an hour; after it, a change of the mod builds only the mod. Tested on 2026-11-27: a
 test server on `work/engine` loaded the mod, and the mod read the LuckPerms database (15 groups, 863 players).
 
-Not yet: the server image (`craftorio/docker-server`, `26.3-horizon`) runs this engine.
+The Horizon dev server runs this engine since 2026-11-27: `/opt/horizon/engine` is a copy of `work/engine`, its
+`docker-compose.yml` mounts it on `/opt/horizon/native`, and `data/server.toml` has
+`[engine] path = "/opt/horizon/native/horizon-engine"`. LitePerms' settings are `data/config/liteperms.toml` (the
+database URL with its password: kept on the VM only, mode 600). To ship a new build: copy `work/engine` to
+`/opt/horizon/engine` and restart the server. The server image itself does not build this engine yet.
