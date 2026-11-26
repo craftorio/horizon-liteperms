@@ -129,6 +129,7 @@ dependencies = [
  "horizon-mod-api",
  "mysql",
  "serde",
+ "serde_json",
  "toml",
 ]
 

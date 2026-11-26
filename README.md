@@ -5,7 +5,8 @@ permissions of a [LuckPerms](https://luckperms.net) database. It is inspired by 
 MySQL (or MariaDB) database as the LuckPerms of your Java servers, with its tables as they are. So a player has
 the same groups and permissions on all your servers.
 
-**Status: a draft.** LitePerms reads the database. It does not change it yet: change permissions with LuckPerms
+**Status: a draft.** LitePerms reads the database, and it runs: on 2026-11-27 a test server loaded it and it read
+our LuckPerms database (15 groups, 863 players). It does not change it yet: change permissions with LuckPerms
 on a Java server, or with the LuckPerms web editor.
 
 ## How it works
@@ -53,13 +54,8 @@ It is a server mod: players do not need it.
 ## Build
 
 You need a checkout of `craftorio/horizon` next to this one, as `../horizon`. `make hooks` once, then
-`make check`.
-
-A native mod is built against the SDK of the exact Horizon commit in `horizon-mod.toml` (`[native] horizon`,
-the same as `HORIZON_COMMIT`). Horizon publishes no SDK for our fork, so it is built from the checkout:
-`python3 tools/prebuilt_game.py build SDK --server`. Then `horizon-launcher native-build` builds the mod
-against it into a dedicated-server engine (`--server-output`). Change the commit when the server's Horizon
-changes, and build again.
+`make check`. The server engine with the mod is built as [`build/README.md`](build/README.md) tells: from the
+Horizon checkout, against the exact Horizon commit of the server, on Linux.
 
 ## License
 

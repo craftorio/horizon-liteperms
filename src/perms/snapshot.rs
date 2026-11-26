@@ -58,7 +58,7 @@ impl Snapshot {
 
     /// The snapshot in `text` (JSON). A version this mod does not know is refused.
     pub fn parse(text: &str) -> Result<Self, String> {
-        let snapshot: Snapshot = mod_api::serde_json::from_str(text).map_err(|e| e.to_string())?;
+        let snapshot: Snapshot = serde_json::from_str(text).map_err(|e| e.to_string())?;
         if snapshot.version != VERSION {
             return Err(format!(
                 "snapshot version {}, this mod reads {VERSION}",
