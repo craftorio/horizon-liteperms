@@ -1,5 +1,5 @@
 # The checks of every push: the line limit, formatting, clippy and the tests, against the craftorio/horizon
-# commit in HORIZON_COMMIT. The native build of the server engine is made on the Horizon VM (build/).
+# commit in HORIZON_COMMIT. The native build of the server engine is craftorio/horizon-server's.
 name: check
 
 on:
