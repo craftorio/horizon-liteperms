@@ -1,0 +1,128 @@
+# Builds a Horizon dedicated-server engine with the native LitePerms mod in it, for linux x86_64, against the
+# craftorio/horizon commit in HORIZON_COMMIT. Horizon publishes no SDK for our fork, so every part is built from the
+# checkout: the server SDK (tools/prebuilt_game.py), the game's programs, the exporters, the Horizon launcher; then
+# the launcher installs the checkout as a developer base and builds the mod against the SDK (native-build
+# --server-output). The build caches are saved even when a step fails, so the next run goes on from there.
+name: engine
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      RUSTUP_TOOLCHAIN: "1.99.1"
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lp
+
+      - name: Pinned Horizon commit
+        id: pin
+        run: echo "commit=$(cat lp/HORIZON_COMMIT)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          repository: craftorio/horizon
+          ref: ${{ steps.pin.outputs.commit }}
+          ssh-key: ${{ secrets.HORIZON_DEPLOY_KEY }}
+          path: horizon
+          persist-credentials: false
+
+      - name: Tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends pkg-config clang cmake libxkbcommon-dev \
+            libxkbcommon-x11-dev libwayland-dev libx11-dev libx11-xcb-dev libxcb1-dev libxi-dev libfontconfig1-dev \
+            libfreetype6-dev libvulkan-dev libasound2-dev libudev-dev libssl-dev libdbus-1-dev
+          rustup toolchain install 1.99.1 --profile minimal --component rust-src
+          df -h / | tail -1
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Restore the build caches
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            horizon/target
+            horizon/launcher/target
+          key: engine-${{ steps.pin.outputs.commit }}-${{ github.run_id }}
+          restore-keys: engine-${{ steps.pin.outputs.commit }}-
+
+      - name: Server SDK
+        working-directory: horizon
+        run: python3 tools/prebuilt_game.py build --server "$RUNNER_TEMP/sdk"
+
+      - name: The game's programs
+        working-directory: horizon
+        run: |
+          cargo build --release --locked -p horizon-game --bin horizon-client
+          cargo build --release --locked -p horizon-client-lib --bin horizon-ctl
+          cargo build --release --locked -p horizon-prepare -p horizon-server -p cargo-horizon-mod
+          target/release/cargo-horizon-mod horizon-mod wasm-std target/release/horizon-wasm-std.wasm
+
+      - name: Exporters
+        working-directory: horizon
+        run: |
+          target/release/horizon-prepare compile-exporters --root "$PWD"
+          ls -R exporters | head -30
+
+      - name: Horizon launcher
+        working-directory: horizon/launcher
+        run: cargo build --release --locked
+
+      - name: Save the build caches
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            horizon/target
+            horizon/launcher/target
+          key: engine-${{ steps.pin.outputs.commit }}-${{ github.run_id }}
+
+      - name: Developer base
+        id: base
+        env:
+          HORIZON_LAUNCHER_HOME: ${{ runner.temp }}/launcher-home
+        run: |
+          horizon/launcher/target/release/horizon-launcher developer-install horizon \
+            --program horizon/target/release/horizon-client --trust-unsigned | tee base.log
+          echo "tag=$(grep -o 'developer-[A-Za-z0-9._-]*' base.log | head -1)" >> "$GITHUB_OUTPUT"
+
+      - name: Engine with LitePerms
+        env:
+          HORIZON_LAUNCHER_HOME: ${{ runner.temp }}/launcher-home
+          HORIZON_LAUNCHER_DEVELOPER_SDK: ${{ runner.temp }}/sdk
+        run: |
+          launcher=horizon/launcher/target/release/horizon-launcher
+          mod="$RUNNER_TEMP/liteperms"
+          mkdir -p "$mod"
+          cp -R lp/Cargo.toml lp/horizon-mod.toml lp/src "$mod/"
+          [[ -f lp/Cargo.lock ]] && cp lp/Cargo.lock "$mod/"
+          # the launcher takes the API only from its own SDK folder
+          sed -i 's|path = "\.\./horizon/crates/horizon-mod-api"|path = ".horizon/sdk/api/crates/horizon-mod-api"|' "$mod/Cargo.toml"
+          [[ -f "$mod/Cargo.lock" ]] || $launcher native-lock "$mod"
+          $launcher native-build "$mod" --server-output "$RUNNER_TEMP/engine" --version "${{ steps.base.outputs.tag }}" \
+            --trust-native-code
+          tar -C "$RUNNER_TEMP" -czf engine-linux-x86_64.tar.gz engine
+          cp "$mod/Cargo.lock" liteperms.Cargo.lock
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: engine-linux-x86_64
+          path: |
+            engine-linux-x86_64.tar.gz
+            liteperms.Cargo.lock
+            base.log
+          if-no-files-found: warn
