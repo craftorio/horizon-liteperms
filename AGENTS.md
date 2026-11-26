@@ -31,11 +31,11 @@ A test with the real database, read only: `LITEPERMS_MYSQL_URL=<url> cargo test 
 
 A native mod is built against the server SDK of the exact Horizon commit in `horizon-mod.toml` (`[native] horizon`,
 kept equal to `HORIZON_COMMIT` and to the server's `docker/26.3-horizon/HORIZON_COMMIT` of
-`craftorio/docker-server`), into a dedicated-server engine. [`build/README.md`](build/README.md) tells how: it is
-done on the Horizon VM in `/opt/horizon-build`. GitHub Actions only runs the checks (`check.yml`).
+`craftorio/docker-server`), into a dedicated-server engine. `craftorio/horizon-server` builds it (`scripts/build-engine.sh`) on the Horizon VM in
+`/opt/horizon-build`, with the other native mods of the server, and deploys it. GitHub Actions only runs the checks (`check.yml`).
 
 Two things a native build refuses, which the build's copy of the mod changes: `[workspace]` in `Cargo.toml`, and a
-crate version that moves one of the game's (the mod's `Cargo.lock` is made from the game's, `build/align-lock.py`).
+crate version that moves one of the game's (the mod's `Cargo.lock` is made from the game's, `build/align-lock.py` of `craftorio/horizon-server`).
 Use the mod's own `serde_json`, not `mod_api::serde_json`: the SDK's copy of a crate is not the mod's copy, so a
 type derived with the mod's `serde` does not work with the SDK's `serde_json`. It is a server mod
 (`side = "server"`): players do not need it, and the server does not compare it at join.

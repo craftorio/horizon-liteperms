@@ -54,8 +54,9 @@ It is a server mod: players do not need it.
 ## Build
 
 You need a checkout of `craftorio/horizon` next to this one, as `../horizon`. `make hooks` once, then
-`make check`. The server engine with the mod is built as [`build/README.md`](build/README.md) tells: from the
-Horizon checkout, against the exact Horizon commit of the server, on Linux.
+`make check`. The server engine with the mod is built and deployed by
+[craftorio/horizon-server](https://github.com/craftorio/horizon-server) (private): from the Horizon checkout,
+against the exact Horizon commit of the server, on Linux.
 
 ## License
 
