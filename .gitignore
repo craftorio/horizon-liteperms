@@ -1,0 +1,4 @@
+target/
+mod.wasm
+Cargo.lock
+!sync/Cargo.lock

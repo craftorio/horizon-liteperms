@@ -1,0 +1,7 @@
+id = "liteperms"
+name = "LitePerms"
+version = "0.1.0"
+description = "Permissions for Horizon servers, read from a LuckPerms database: groups, inheritance, wildcards and meta, for other mods to check."
+api = "0.2"
+side = "server"
+capabilities = ["registries"]

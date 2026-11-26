@@ -1,0 +1,4 @@
+#!/bin/sh
+# The checks AGENTS.md asks for, before every commit. Enable once per clone: make hooks
+set -e
+make check

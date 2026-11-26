@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "written": 1795700000,
+  "groups": {
+    "default": [
+      { "permission": "nucleus.home.base", "value": true },
+      { "permission": "carry.pickup", "value": true },
+      { "permission": "meta.home.max.3", "value": true }
+    ],
+    "vip": [
+      { "permission": "group.default", "value": true },
+      { "permission": "weight.10", "value": true },
+      { "permission": "meta.home.max.5", "value": true },
+      { "permission": "essentials.fly", "value": true, "server": "horizon" },
+      { "permission": "essentials.fly", "value": true, "server": "vanillaworld", "expiry": 1 }
+    ],
+    "admin": [
+      { "permission": "group.vip", "value": true },
+      { "permission": "weight.100", "value": true },
+      { "permission": "*", "value": true }
+    ]
+  },
+  "users": {
+    "00000000-0000-0000-0000-000000000001": {
+      "name": "Steve",
+      "primary_group": "default",
+      "nodes": [{ "permission": "group.default", "value": true }]
+    },
+    "00000000-0000-0000-0000-000000000002": {
+      "name": "Alex",
+      "primary_group": "vip",
+      "nodes": [
+        { "permission": "group.vip", "value": true },
+        { "permission": "carry.pickup", "value": false },
+        { "permission": "group.admin", "value": true, "expiry": 1 }
+      ]
+    },
+    "00000000-0000-0000-0000-000000000003": {
+      "name": "Admin",
+      "primary_group": "admin",
+      "nodes": [
+        { "permission": "group.admin", "value": true },
+        { "permission": "worldedit.*", "value": false }
+      ]
+    }
+  }
+}
