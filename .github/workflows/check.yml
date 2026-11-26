@@ -1,0 +1,34 @@
+# The checks of every push: the line limit, formatting, clippy and the tests, against the craftorio/horizon
+# commit in HORIZON_COMMIT. The native build of the server engine is made on the Horizon VM (build/).
+name: check
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      RUSTUP_TOOLCHAIN: "1.99.1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: liteperms
+      - name: Pinned Horizon commit
+        id: pin
+        run: echo "commit=$(cat liteperms/HORIZON_COMMIT)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: craftorio/horizon
+          ref: ${{ steps.pin.outputs.commit }}
+          ssh-key: ${{ secrets.HORIZON_DEPLOY_KEY }}
+          path: horizon
+          persist-credentials: false
+      - run: rustup toolchain install 1.99.1 --profile minimal --component rustfmt,clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: liteperms
+      - name: Checks
+        working-directory: liteperms
+        run: make check
