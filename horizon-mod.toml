@@ -1,6 +1,7 @@
 id = "liteperms"
 name = "LitePerms"
 version = "0.1.0"
+license = "MIT"
 description = "Permissions for Horizon servers, read from a LuckPerms MySQL database: groups, inheritance, wildcards and meta, for other mods to check."
 api = "0.2"
 side = "server"
