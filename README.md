@@ -60,4 +60,4 @@ against the exact Horizon commit of the server, on Linux.
 
 ## License
 
-GPL-3.0-only, see [LICENSE](LICENSE). A mod that uses this mod's code must also be GPL. LitePerms is new code written in Rust. It does not use the code of LuckPerms.
+LGPL-3.0-or-later, see [LICENSE](LICENSE). A mod that uses this mod's code must stay under the LGPL. LitePerms is new code written in Rust. It does not use the code of LuckPerms.
